@@ -32,7 +32,8 @@ PYTHON="python3"
 : "${IMPORT_LAUNCHERS:=1}"
 
 # Resolve paths
-SCRIPT_DIR="/var/home/steam/.config/sunshine/helper"
+SCRIPT_PATH="$(realpath -- "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname -- "$SCRIPT_PATH")"
 PY_SCRIPT="${SCRIPT_DIR}/sunshine-import.py"
 
 # Check requirements

@@ -33,6 +33,11 @@ To run the import of games to sunshine process:
 sunshine-import
 ```
 
+When Flatpak is available, the wrapper also grants Sunshine persistent KDE
+remote-control authorization with `flatpak permission-set`. This prevents KDE
+Plasma from repeatedly displaying the remote-control approval dialog. The
+permission applies to both Flatpak and native Sunshine installations.
+
 Enter your Sunshine Web UI username and password when prompted. For unattended runs,
 set `SUNSHINE_USERNAME` and `SUNSHINE_PASSWORD` in the process environment.
 You can also pass `--sunshine-user USER` and `--sunshine-password PASSWORD`.

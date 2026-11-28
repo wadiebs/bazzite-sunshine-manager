@@ -22,7 +22,6 @@ import sys
 import os
 import argparse
 import getpass
-import json
 import subprocess
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -97,19 +96,16 @@ def detect_sunshine_config_dir(home: str, flatpak_id: Optional[str]) -> str:
 
 
 def configure_flatpak_launch(app: Dict[str, Any]) -> None:
-    """Run generated commands and their working directory on the host."""
+    """Run generated commands on the host from Flatpak Sunshine."""
     if not (app.get("cmd") or app.get("detached")):
         return
 
-    # For Flatpak Sunshine, all commands run on the host via flatpak-spawn.
-    # Don't use --directory as it can cause quoting issues and isn't needed
-    # when Sunshine sets the working-dir separately.
     prefix = "flatpak-spawn --host"
-    
+
     # Sunshine must start flatpak-spawn from a sandbox-visible directory.
     if app.get("working-dir"):
         app["working-dir"] = "/"
-    
+
     if app.get("cmd"):
         app["cmd"] = f"{prefix} {app['cmd']}"
     if app.get("detached"):

@@ -44,9 +44,7 @@ def import_heroic(home: str, conf_dir: str, images_dir: str, settings: Dict[str,
     os.makedirs(images_dir_sideload, exist_ok=True)
 
     # Heroic config root detection (prefer Steam user path used by Bazzite)
-    preferred = "/var/home/steam/.var/app/com.heroicgameslauncher.hgl/config/heroic"
     fallbacks = [
-        preferred,
         f"{home}/.var/app/com.heroicgameslauncher.hgl/config/heroic",
         f"{home}/.config/heroic",
     ]

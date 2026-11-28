@@ -59,7 +59,6 @@ def _steam_cmd(home: str) -> str:
 
 def _heroic_cmd(home: str) -> str:
     candidates = [
-        "/var/home/steam/.var/app/com.heroicgameslauncher.hgl/config/heroic",
         f"{home}/.var/app/com.heroicgameslauncher.hgl/config/heroic",
         f"{home}/.config/heroic",
     ]

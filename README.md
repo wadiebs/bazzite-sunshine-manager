@@ -20,7 +20,7 @@ Choice enable is not enabled yet
 
 1. Init command
 Launch the init script, it will:
-- create clone the repository into /var/home/steam/.config/sunshine/helper and configure ownership/permissions
+- clone the repository into `~/.config/sunshine/helper` and configure ownership and permissions
 - create a symbolic link for sunshine-import.sh in `~/.local/bin` for easy further use
 - In case it is not the first run, the init command will update the existing files 
 ```bash

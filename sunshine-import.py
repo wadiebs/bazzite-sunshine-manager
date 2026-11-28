@@ -101,23 +101,19 @@ def configure_flatpak_launch(app: Dict[str, Any]) -> None:
     if not (app.get("cmd") or app.get("detached")):
         return
 
-    prefix_with_dir = "flatpak-spawn --host"
-    if working_dir := app.get("working-dir"):
-        # Boost.Process strips quotes only when they enclose an entire argument.
-        prefix_with_dir += f" --directory {json.dumps(working_dir, ensure_ascii=False)}"
-        # Sunshine must start flatpak-spawn from a sandbox-visible directory.
-        app["working-dir"] = "/"
+    # For Flatpak Sunshine, all commands run on the host via flatpak-spawn.
+    # Don't use --directory as it can cause quoting issues and isn't needed
+    # when Sunshine sets the working-dir separately.
+    prefix = "flatpak-spawn --host"
     
-    # Interactive commands (cmd) need --directory to set up the correct environment.
-    # Detached commands run in the background and don't need --directory or working-dir.
-    prefix_detached = "flatpak-spawn --host"
+    # Sunshine must start flatpak-spawn from a sandbox-visible directory.
+    if app.get("working-dir"):
+        app["working-dir"] = "/"
     
     if app.get("cmd"):
-        app["cmd"] = f"{prefix_with_dir} {app['cmd']}"
+        app["cmd"] = f"{prefix} {app['cmd']}"
     if app.get("detached"):
-        app["detached"] = [f"{prefix_detached} {command}" for command in app["detached"]]
-        # Detached commands don't need a working directory
-        app["working-dir"] = "/"
+        app["detached"] = [f"{prefix} {command}" for command in app["detached"]]
 
 
 def getenv_flag(name: str, default: bool) -> bool:

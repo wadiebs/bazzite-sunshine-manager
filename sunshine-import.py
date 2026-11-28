@@ -22,7 +22,6 @@ import sys
 import os
 import argparse
 import getpass
-import json
 import subprocess
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -97,16 +96,16 @@ def detect_sunshine_config_dir(home: str, flatpak_id: Optional[str]) -> str:
 
 
 def configure_flatpak_launch(app: Dict[str, Any]) -> None:
-    """Run generated commands and their working directory on the host."""
+    """Run generated commands on the host from Flatpak Sunshine."""
     if not (app.get("cmd") or app.get("detached")):
         return
 
     prefix = "flatpak-spawn --host"
-    if working_dir := app.get("working-dir"):
-        # Boost.Process strips quotes only when they enclose an entire argument.
-        prefix += f" --directory {json.dumps(working_dir, ensure_ascii=False)}"
-        # Sunshine must start flatpak-spawn from a sandbox-visible directory.
+
+    # Sunshine must start flatpak-spawn from a sandbox-visible directory.
+    if app.get("working-dir"):
         app["working-dir"] = "/"
+
     if app.get("cmd"):
         app["cmd"] = f"{prefix} {app['cmd']}"
     if app.get("detached"):

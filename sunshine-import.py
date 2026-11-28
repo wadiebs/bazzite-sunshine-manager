@@ -103,7 +103,8 @@ def configure_flatpak_launch(app: Dict[str, Any]) -> None:
 
     prefix = "flatpak-spawn --host"
     if working_dir := app.get("working-dir"):
-        prefix += f" --directory={json.dumps(working_dir, ensure_ascii=False)}"
+        # Boost.Process strips quotes only when they enclose an entire argument.
+        prefix += f" --directory {json.dumps(working_dir, ensure_ascii=False)}"
         # Sunshine must start flatpak-spawn from a sandbox-visible directory.
         app["working-dir"] = "/"
     if app.get("cmd"):

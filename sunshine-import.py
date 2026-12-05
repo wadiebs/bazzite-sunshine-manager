@@ -32,8 +32,9 @@ from typing import Dict, Any, List, Optional
 from common.utils import log  # noqa: E402
 from common.sunshine_api import SunshineAPI, SunshineAPIError, SunshineAPIUnavailableError
 from common.session_cleanup import (
+    REMOVE_APP_CLEANUP_FIELD,
     configure_flatpak_commands,
-    configure_session_cleanup,
+    configure_global_prep_commands,
     normalize_timeout,
 )
 from importers.steam import import_steam  # noqa: E402
@@ -233,6 +234,19 @@ def main(argv: list[str]) -> int:
             )
             return 1
 
+    try:
+        global_cleanup_commands = configure_global_prep_commands(
+            api.get_config().get("global_prep_cmd"),
+            enabled=cleanup_enabled,
+            force=cleanup_force,
+            timeout=cleanup_timeout,
+            flatpak=bool(flatpak_id),
+        )
+        global_cleanup_changed = api.set_global_prep_commands(global_cleanup_commands)
+    except SunshineAPIError as exc:
+        log(f"Could not save global session cleanup commands: {exc}")
+        return 1
+
     # Collect apps from enabled importers
     apps = []
     if IMPORT_STEAM:
@@ -249,12 +263,7 @@ def main(argv: list[str]) -> int:
     saved = 0
     try:
         for app in apps:
-            configure_session_cleanup(
-                app,
-                enabled=cleanup_enabled,
-                force=cleanup_force,
-                timeout=cleanup_timeout,
-            )
+            app[REMOVE_APP_CLEANUP_FIELD] = True
             if flatpak_id:
                 configure_flatpak_commands(app)
             action = api.upsert_app(app)
@@ -265,7 +274,7 @@ def main(argv: list[str]) -> int:
         return 1
     log(f"Saved {saved} apps through the Sunshine API.")
 
-    if args.restart:
+    if args.restart or global_cleanup_changed:
         try:
             api.restart()
         except SunshineAPIError as exc:

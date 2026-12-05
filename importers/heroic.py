@@ -540,10 +540,10 @@ def import_heroic(home: str, conf_dir: str, images_dir: str, settings: Dict[str,
             "detached": [cmd],
             "elevated": False,
             "exit-on-close": True,
+            "exclude-global-prep-cmd": False,
             "_gid": gid,
             "_title": title,
             "_src": src,
-            "_cleanup-source": "heroic",
         }
         
         # If no image path provided, mark for concurrent download

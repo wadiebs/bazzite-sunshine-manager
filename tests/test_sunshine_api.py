@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError, URLError
 
+from common.session_cleanup import REMOVE_APP_CLEANUP_FIELD
 from common.sunshine_api import SunshineAPI, SunshineAPIError, SunshineAPIUnavailableError
 
 
@@ -38,6 +39,30 @@ class SunshineAPITests(unittest.TestCase):
         payload = json.loads(self.api.opener.open.call_args.args[0].data)
         self.assertEqual(payload["index"], 1)
         self.assertEqual(payload["prep-cmd"], [{"do": "setup"}])
+
+    def test_removes_only_managed_per_app_cleanup_commands(self):
+        self.api.opener.open.side_effect = [
+            self.respond({"apps": [{"name": "Game", "prep-cmd": [
+                {"do": "sunshine-session-do --steam"}, {"do": "custom"},
+            ]}]}),
+            self.respond({"status": True}),
+        ]
+        self.api.upsert_app({"name": "Game", REMOVE_APP_CLEANUP_FIELD: True})
+        payload = json.loads(self.api.opener.open.call_args.args[0].data)
+        self.assertEqual(payload["prep-cmd"], [{"do": "custom"}])
+        self.assertNotIn(REMOVE_APP_CLEANUP_FIELD, payload)
+
+    def test_updates_global_prep_commands_without_saving_api_metadata(self):
+        self.api.opener.open.side_effect = [
+            self.respond({
+                "status": True, "platform": "linux", "version": "test",
+                "global_prep_cmd": [], "min_log_level": 2,
+            }),
+            self.respond({"status": True}),
+        ]
+        self.assertTrue(self.api.set_global_prep_commands([{"do": "cleanup"}]))
+        payload = json.loads(self.api.opener.open.call_args.args[0].data)
+        self.assertEqual(payload, {"global_prep_cmd": [{"do": "cleanup"}], "min_log_level": 2})
 
     def test_rejects_ambiguous_names_without_saving(self):
         self.api.opener.open.return_value = self.respond({"apps": [{"name": "A"}, {"name": "A"}]})

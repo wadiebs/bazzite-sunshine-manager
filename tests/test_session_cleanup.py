@@ -1,49 +1,62 @@
 import unittest
 
 from common.session_cleanup import (
+    MANAGED_GLOBAL_PREP_COMMAND,
     configure_flatpak_commands,
-    configure_session_cleanup,
+    configure_global_prep_commands,
     normalize_timeout,
+    remove_app_session_cleanup,
 )
 
 
 class SessionCleanupConfigTests(unittest.TestCase):
-    def test_builds_source_specific_commands(self):
-        cases = {
-            "steam": (
-                "sunshine-session-do --steam",
-                "sunshine-session-undo --steam --keep-steam-client --force --timeout 3",
-            ),
-            "heroic": (
-                "sunshine-session-do --heroic",
-                "sunshine-session-undo --heroic --include-heroic-runners --force --timeout 3",
-            ),
-            "all": (
-                "sunshine-session-do --all",
-                "sunshine-session-undo --all --keep-steam-client "
+    def test_builds_a_global_command_and_preserves_user_commands(self):
+        commands = configure_global_prep_commands(
+            [{"do": "custom-start", "undo": "custom-stop"}],
+            enabled=True,
+            force=True,
+            timeout="3",
+            flatpak=False,
+        )
+        self.assertEqual(commands, [
+            {"do": "custom-start", "undo": "custom-stop"},
+            {
+                "do": MANAGED_GLOBAL_PREP_COMMAND,
+                "undo": "sunshine-session-undo --all --keep-steam-client "
                 "--include-heroic-runners --force --timeout 3",
-            ),
-        }
-        for source, expected in cases.items():
-            with self.subTest(source=source):
-                app = {"name": "Game", "_cleanup-source": source}
-                configure_session_cleanup(app)
-                self.assertNotIn("_cleanup-source", app)
-                self.assertEqual(app["prep-cmd"][0]["do"], expected[0])
-                self.assertEqual(app["prep-cmd"][0]["undo"], expected[1])
-
-    def test_cleanup_can_be_disabled_without_leaking_private_field(self):
-        app = {"name": "Game", "_cleanup-source": "steam"}
-        configure_session_cleanup(app, enabled=False)
-        self.assertEqual(app, {"name": "Game"})
+                "elevated": False,
+            },
+        ])
 
     def test_force_can_be_disabled_and_timeout_changed(self):
-        app = {"_cleanup-source": "steam"}
-        configure_session_cleanup(app, force=False, timeout="1.5")
+        app = configure_global_prep_commands(
+            [], enabled=True, force=False, timeout="1.5", flatpak=True,
+        )[0]
         self.assertEqual(
-            app["prep-cmd"][0]["undo"],
-            "sunshine-session-undo --steam --keep-steam-client --timeout 1.5",
+            app["undo"],
+            "flatpak-spawn --host sunshine-session-undo --all --keep-steam-client "
+            "--include-heroic-runners --timeout 1.5",
         )
+
+    def test_disabling_cleanup_removes_only_the_managed_global_command(self):
+        commands = configure_global_prep_commands(
+            [{"do": MANAGED_GLOBAL_PREP_COMMAND}, {"do": "custom-start"}],
+            enabled=False,
+            force=True,
+            timeout="3",
+            flatpak=False,
+        )
+        self.assertEqual(commands, [{"do": "custom-start"}])
+
+    def test_removes_only_old_per_application_cleanup_commands(self):
+        app = {
+            "prep-cmd": [
+                {"do": "sunshine-session-do --steam"},
+                {"do": "custom-start", "undo": "custom-stop"},
+            ],
+        }
+        remove_app_session_cleanup(app)
+        self.assertEqual(app["prep-cmd"], [{"do": "custom-start", "undo": "custom-stop"}])
 
     def test_rejects_unsafe_timeout(self):
         for value in ("", "-1", "3; reboot", "abc"):

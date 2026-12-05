@@ -543,6 +543,7 @@ def import_heroic(home: str, conf_dir: str, images_dir: str, settings: Dict[str,
             "_gid": gid,
             "_title": title,
             "_src": src,
+            "_cleanup-source": "heroic",
         }
         
         # If no image path provided, mark for concurrent download

@@ -10,6 +10,7 @@ this tool is optimized to run under [Bazzite](https://github.com/ublue-os/bazzit
 - Import installed Heroic games (GOG, Epic, Amazon, Standalone)
 - Blacklist by AppID or regex
 - Cover art via Steam CDN, Heroic cache or SteamGrid
+- Close streamed Steam/Heroic processes when a Sunshine session ends
 
 ## 🚀 Quick start
 Ensure sunshine is enabled
@@ -22,6 +23,8 @@ Choice enable is not enabled yet
 Launch the init script, it will:
 - clone the repository into `~/.config/sunshine/helper` and configure ownership and permissions
 - create a symbolic link for sunshine-import.sh in `~/.local/bin` for easy further use
+- install `sunshine-session-do` and `sunshine-session-undo` in `~/.local/bin`
+- add `~/.local/bin` to the systemd user-service environment
 - In case it is not the first run, the init command will update the existing files 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wadiebs/bazzite-sunshine-manager/main/common/init.sh | bash
@@ -67,6 +70,43 @@ host. Steam and Heroic installation types are detected separately.
 Cover images are still stored locally;
 `--conf-dir` selects their Sunshine directory and must be accessible to Sunshine.
 The API contract follows [Sunshine's Web UI handlers](https://github.com/LizardByte/Sunshine/blob/master/src/confighttp.cpp).
+
+### Session cleanup
+
+Imported games receive source-specific Sunshine `prep-cmd` lifecycle commands by
+default. The generated commands use the names installed in `~/.local/bin`:
+
+```json
+"prep-cmd": [{
+  "do": "sunshine-session-do --steam",
+  "undo": "sunshine-session-undo --steam --keep-steam-client --force --timeout 3"
+}]
+```
+
+Heroic applications use `--heroic --include-heroic-runners`; Desktop uses `--all`;
+the Reboot launcher has no cleanup command. When Sunshine runs as a Flatpak, the
+importer automatically prefixes lifecycle commands with `flatpak-spawn --host`.
+
+The installer persists `~/.local/bin` in the systemd user-manager `PATH` and applies
+it to services started after installation. Restart an already-running Sunshine
+instance before using the commands, or run the importer with `--restart`.
+
+Cleanup sends `SIGTERM`, waits three seconds, then uses `SIGKILL` for survivors.
+Steam cleanup preserves the client and targets processes with nonzero Steam game
+identifiers. Session logs are stored under
+`${XDG_STATE_HOME:-$HOME/.local/state}/bazzite-sunshine-manager/session.log`.
+
+Configure the feature with:
+
+```bash
+SUNSHINE_SESSION_CLEANUP=0       # do not add or replace prep-cmd
+SUNSHINE_CLEANUP_FORCE=0         # do not escalate to SIGKILL
+SUNSHINE_CLEANUP_TIMEOUT=5       # TERM grace period in seconds
+```
+
+The equivalent wrapper switches are `--cleanup` and `--no-cleanup`. When cleanup
+is disabled, the importer leaves an existing Sunshine `prep-cmd` untouched. When
+enabled, it replaces `prep-cmd` on applications managed by this importer.
 
 To run it with steamgrid enabled and restart sunshine service after import:
 ```bash

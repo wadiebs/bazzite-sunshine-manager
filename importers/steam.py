@@ -148,7 +148,8 @@ def import_steam(home: str, conf_dir: str, images_dir: str, settings: Dict[str, 
             "image-path": image_path or "", 
             "detached": [game["cmd"]],
             "elevated": False, 
-            "exit-on-close": True
+            "exit-on-close": True,
+            "_cleanup-source": "steam",
         })
     
     return apps

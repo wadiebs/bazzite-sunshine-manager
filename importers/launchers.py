@@ -123,6 +123,7 @@ def import_launchers(home: str, conf_dir: str, images_dir: str, settings: Dict[s
         "detached": False,
         "elevated": False,
         "exit-on-close": True,
+        "_cleanup-source": "all",
         **_common_fields(),
     })
     log(f"Added {yn(NAMES['desktop'])} launcher")
@@ -138,6 +139,7 @@ def import_launchers(home: str, conf_dir: str, images_dir: str, settings: Dict[s
             "detached": [steam_cmd],
             "elevated": False,
             "exit-on-close": True,
+            "_cleanup-source": "steam",
             **_common_fields(),
         })
         log(f"Added {yn(NAMES['steam'])} launcher")
@@ -155,6 +157,7 @@ def import_launchers(home: str, conf_dir: str, images_dir: str, settings: Dict[s
             "detached": [heroic_cmd],
             "elevated": False,
             "exit-on-close": True,
+            "_cleanup-source": "heroic",
             **_common_fields(),
         })
         log(f"Added {yn(NAMES['heroic'])} launcher")

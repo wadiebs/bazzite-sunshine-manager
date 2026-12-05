@@ -23,18 +23,23 @@ import os
 import argparse
 import getpass
 import subprocess
+import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 # Safe to import local modules now
 from common.utils import log  # noqa: E402
-from common.sunshine_api import SunshineAPI, SunshineAPIError
+from common.sunshine_api import SunshineAPI, SunshineAPIError, SunshineAPIUnavailableError
 from importers.steam import import_steam  # noqa: E402
 from importers.heroic import import_heroic  # noqa: E402
 from importers.launchers import import_launchers
 
 FLATPAK_IDS = ["dev.lizardbyte.app.Sunshine", "dev.lizardbyte.Sunshine"]
-NATIVE_SERVICES = ["sunshine-kms.service", "sunshine.service"]
+NATIVE_SERVICES = [
+    "sunshine-kms.service",
+    "sunshine.service",
+    "app-dev.lizardbyte.app.Sunshine.service",
+]
 
 
 def _run_ok(cmd: List[str]) -> Optional[subprocess.CompletedProcess]:
@@ -68,6 +73,48 @@ def _native_running() -> bool:
             return True
     res = _run_ok(["pgrep", "-x", "sunshine"])
     return res is not None and res.returncode == 0
+
+
+def recover_sunshine_api(api: SunshineAPI) -> bool:
+    """Apply Bazzite's KDE portal permission, restart Sunshine, and wait for its API."""
+    # Newer Bazzite/KDE updates require this persistent Remote Desktop portal
+    # authorization. An OS or portal update can require the permission again.
+    permission = _run_ok([
+        "flatpak", "permission-set", "kde-authorized", "remote-desktop",
+        "dev.lizardbyte.app.Sunshine", "yes",
+    ])
+    if permission is None or permission.returncode != 0:
+        log("Warning: could not set KDE remote-control permission.")
+    else:
+        log("KDE remote-control permission granted to Sunshine.")
+
+    restarted = False
+    for unit in NATIVE_SERVICES:
+        exists = _run_ok(["systemctl", "--user", "cat", unit])
+        if exists is None or exists.returncode != 0:
+            continue
+        result = _run_ok(["systemctl", "--user", "restart", unit])
+        if result is not None and result.returncode == 0:
+            log(f"Restarted Sunshine service: {unit}")
+            restarted = True
+            break
+
+    if not restarted:
+        log("Warning: no restartable Sunshine user service was found.")
+        return False
+
+    for _ in range(10):
+        time.sleep(1)
+        try:
+            api.list_apps()
+            return True
+        except SunshineAPIUnavailableError:
+            continue
+        except SunshineAPIError as exc:
+            log(str(exc))
+            return False
+    log("Sunshine restarted, but its localhost API did not become available.")
+    return False
 
 
 def detect_sunshine_config_dir(home: str, flatpak_id: Optional[str]) -> str:
@@ -139,6 +186,11 @@ def main(argv: list[str]) -> int:
     try:
         api = SunshineAPI(username, password, args.sunshine_port, args.verify_tls)
         api.list_apps()
+    except SunshineAPIUnavailableError as exc:
+        log(str(exc))
+        log("Trying Bazzite/KDE permission recovery and restarting Sunshine...")
+        if not recover_sunshine_api(api):
+            return 1
     except SunshineAPIError as exc:
         log(str(exc))
         return 1

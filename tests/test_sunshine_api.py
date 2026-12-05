@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError, URLError
 
-from common.sunshine_api import SunshineAPI, SunshineAPIError
+from common.sunshine_api import SunshineAPI, SunshineAPIError, SunshineAPIUnavailableError
 
 
 class SunshineAPITests(unittest.TestCase):
@@ -46,11 +46,16 @@ class SunshineAPITests(unittest.TestCase):
         self.assertEqual(self.api.opener.open.call_count, 1)
 
     def test_failures(self):
-        for error in [HTTPError(self.api.url, 401, "Unauthorized", {}, None), URLError("offline")]:
+        for error in [HTTPError(self.api.url, 401, "Unauthorized", {}, None)]:
             with self.subTest(error=error):
                 self.api.opener.open.side_effect = error
                 with self.assertRaises(SunshineAPIError):
                     self.api.list_apps()
+
+    def test_connection_failure_is_reported_as_unavailable(self):
+        self.api.opener.open.side_effect = URLError("offline")
+        with self.assertRaises(SunshineAPIUnavailableError):
+            self.api.list_apps()
 
     def test_invalid_responses(self):
         for payload in [{"status": False}, {}, {"apps": [None]}, {"apps": "invalid"}]:

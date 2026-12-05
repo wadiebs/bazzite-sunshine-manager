@@ -73,23 +73,26 @@ The API contract follows [Sunshine's Web UI handlers](https://github.com/LizardB
 
 ### Session cleanup
 
-Imported games receive source-specific Sunshine `prep-cmd` lifecycle commands by
-default. The generated commands use the names installed in `~/.local/bin`:
+The importer adds one Sunshine `global_prep_cmd` lifecycle command by default.
+It applies to every imported launcher because each generated app sets
+`exclude-global-prep-cmd` to `false`. The generated command uses the names
+installed in `~/.local/bin`:
 
 ```json
-"prep-cmd": [{
-  "do": "sunshine-session-do --steam",
-  "undo": "sunshine-session-undo --steam --keep-steam-client --force --timeout 3"
+"global_prep_cmd": [{
+  "do": "sunshine-session-do --all",
+  "undo": "sunshine-session-undo --all --keep-steam-client --include-heroic-runners --force --timeout 3",
+  "elevated": false
 }]
 ```
 
-Heroic applications use `--heroic --include-heroic-runners`; Desktop uses `--all`;
-the Reboot launcher has no cleanup command. When Sunshine runs as a Flatpak, the
-importer automatically prefixes lifecycle commands with `flatpak-spawn --host`.
+The command runs without elevated privileges because it only signals processes
+owned by the Sunshine user. When Sunshine runs as a Flatpak, the importer prefixes
+the global commands with `flatpak-spawn --host`.
 
 The installer persists `~/.local/bin` in the systemd user-manager `PATH` and applies
-it to services started after installation. Restart an already-running Sunshine
-instance before using the commands, or run the importer with `--restart`.
+it to services started after installation. When the importer changes the global
+commands, it restarts Sunshine so the configuration is applied.
 
 Cleanup sends `SIGTERM`, waits three seconds, then uses `SIGKILL` for survivors.
 Steam cleanup preserves the client and targets processes with nonzero Steam game
@@ -99,14 +102,14 @@ identifiers. Session logs are stored under
 Configure the feature with:
 
 ```bash
-SUNSHINE_SESSION_CLEANUP=0       # do not add or replace prep-cmd
+SUNSHINE_SESSION_CLEANUP=0       # remove this importer's global cleanup command
 SUNSHINE_CLEANUP_FORCE=0         # do not escalate to SIGKILL
 SUNSHINE_CLEANUP_TIMEOUT=5       # TERM grace period in seconds
 ```
 
-The equivalent wrapper switches are `--cleanup` and `--no-cleanup`. When cleanup
-is disabled, the importer leaves an existing Sunshine `prep-cmd` untouched. When
-enabled, it replaces `prep-cmd` on applications managed by this importer.
+The equivalent wrapper switches are `--cleanup` and `--no-cleanup`. Existing
+user-defined global prep commands are preserved. On the next import, commands
+created by earlier versions in individual app `prep-cmd` entries are removed.
 
 To run it with steamgrid enabled and restart sunshine service after import:
 ```bash

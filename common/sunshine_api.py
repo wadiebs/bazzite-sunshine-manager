@@ -7,6 +7,8 @@ import ssl
 import urllib.error
 import urllib.request
 
+from common.session_cleanup import REMOVE_APP_CLEANUP_FIELD, remove_app_session_cleanup
+
 
 class SunshineAPIError(RuntimeError):
     pass
@@ -79,6 +81,20 @@ class SunshineAPI:
             raise SunshineAPIError("Sunshine API returned an invalid application list.")
         return apps
 
+    def get_config(self):
+        return self._request("GET", "/api/config")
+
+    def set_global_prep_commands(self, commands):
+        config = self.get_config()
+        for field in ("status", "platform", "version"):
+            config.pop(field, None)
+        if config.get("global_prep_cmd", []) == commands:
+            return False
+        config["global_prep_cmd"] = commands
+        if self._request("POST", "/api/config", config).get("status") is not True:
+            raise SunshineAPIError("Sunshine API did not confirm the global command settings were saved.")
+        return True
+
     def upsert_app(self, app):
         # Saves can reorder the list, so indexes must never be cached across saves.
         existing = self.list_apps()
@@ -87,7 +103,10 @@ class SunshineAPI:
             raise SunshineAPIError(f"Multiple Sunshine applications named {app['name']!r}; resolve duplicates first.")
         index = matches[0] if matches else -1
         payload = dict(existing[index]) if index >= 0 else {}
-        payload.update(app)
+        update = dict(app)
+        if update.pop(REMOVE_APP_CLEANUP_FIELD, False):
+            remove_app_session_cleanup(payload)
+        payload.update(update)
         payload["index"] = index
         # Older importers emit config-compatible placeholders, not API field types.
         if payload.get("detached") is False:

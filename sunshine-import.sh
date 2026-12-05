@@ -9,6 +9,7 @@
 #   --heroic / --no-heroic         Enable/disable Heroic importer (IMPORT_HEROIC=1/0)
 #   --launchers / --no-launchers   Enable/disable Launchers importer (IMPORT_LAUNCHERS=1/0)
 #   --restart                      Restart Sunshine after import through its local API
+#   --cleanup / --no-cleanup       Enable/disable session cleanup prep commands
 #   --python PY                    Python interpreter to use (default: python3)
 #   --conf-dir DIR                 Force Sunshine config dir (sets SUNSHINE_CONF_DIR for your script to read)
 #   --sunshine-user USER           Sunshine Web UI username (or SUNSHINE_USERNAME)
@@ -30,6 +31,10 @@ PYTHON="python3"
 : "${IMPORT_STEAM:=1}"
 : "${IMPORT_HEROIC:=1}"
 : "${IMPORT_LAUNCHERS:=1}"
+: "${SUNSHINE_SESSION_CLEANUP:=1}"
+
+# The managed commands are intentionally referenced by name in Sunshine prep-cmd.
+export PATH="$HOME/.local/bin:$PATH"
 
 # Resolve paths
 SCRIPT_PATH="$(realpath -- "${BASH_SOURCE[0]}")"
@@ -62,6 +67,8 @@ while (( "$#" )); do
     --no-heroic)    IMPORT_HEROIC=0; shift ;;
     --launchers)    IMPORT_LAUNCHERS=1; shift ;;
     --no-launchers) IMPORT_LAUNCHERS=0; shift ;;
+    --cleanup)      SUNSHINE_SESSION_CLEANUP=1; shift ;;
+    --no-cleanup)   SUNSHINE_SESSION_CLEANUP=0; shift ;;
     --python)       PYTHON="${2:-}"; shift 2 ;;
     --conf-dir)     export SUNSHINE_CONF_DIR="${2:-}"; shift 2 ;;
     --sgdb-key)     SGDB_API_KEY="${2:-}"; shift 2 ;;
@@ -85,7 +92,8 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
 fi
 
 # Environment toggles exported for the Python script
-export IMPORT_STEAM IMPORT_HEROIC IMPORT_LAUNCHERS SGDB_API_KEY SGDB_ENABLE SGDB_TIMEOUT
+export IMPORT_STEAM IMPORT_HEROIC IMPORT_LAUNCHERS SUNSHINE_SESSION_CLEANUP
+export SGDB_API_KEY SGDB_ENABLE SGDB_TIMEOUT
 
 echo "[sunshine-import] IMPORT_STEAM=$IMPORT_STEAM IMPORT_HEROIC=$IMPORT_HEROIC IMPORT_LAUNCHERS=$IMPORT_LAUNCHERS" >&2
 if [[ -n "${SUNSHINE_CONF_DIR:-}" ]]; then

@@ -22,6 +22,7 @@ import sys
 import os
 import argparse
 import getpass
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -30,6 +31,11 @@ from typing import Dict, Any, List, Optional
 # Safe to import local modules now
 from common.utils import log  # noqa: E402
 from common.sunshine_api import SunshineAPI, SunshineAPIError, SunshineAPIUnavailableError
+from common.session_cleanup import (
+    configure_flatpak_commands,
+    configure_session_cleanup,
+    normalize_timeout,
+)
 from importers.steam import import_steam  # noqa: E402
 from importers.heroic import import_heroic  # noqa: E402
 from importers.launchers import import_launchers
@@ -142,23 +148,6 @@ def detect_sunshine_config_dir(home: str, flatpak_id: Optional[str]) -> str:
     return native
 
 
-def configure_flatpak_launch(app: Dict[str, Any]) -> None:
-    """Run generated commands on the host from Flatpak Sunshine."""
-    if not (app.get("cmd") or app.get("detached")):
-        return
-
-    prefix = "flatpak-spawn --host"
-
-    # Sunshine must start flatpak-spawn from a sandbox-visible directory.
-    if app.get("working-dir"):
-        app["working-dir"] = "/"
-
-    if app.get("cmd"):
-        app["cmd"] = f"{prefix} {app['cmd']}"
-    if app.get("detached"):
-        app["detached"] = [f"{prefix} {command}" for command in app["detached"]]
-
-
 def getenv_flag(name: str, default: bool) -> bool:
     val = os.getenv(name)
     if val is None:
@@ -223,6 +212,26 @@ def main(argv: list[str]) -> int:
         enabled_importers.append("heroic")
 
     settings: Dict[str, Any] = dict(os.environ)
+    cleanup_enabled = getenv_flag("SUNSHINE_SESSION_CLEANUP", True)
+    cleanup_force = getenv_flag("SUNSHINE_CLEANUP_FORCE", True)
+    try:
+        cleanup_timeout = normalize_timeout(os.getenv("SUNSHINE_CLEANUP_TIMEOUT", "3"))
+    except ValueError as exc:
+        log(str(exc))
+        return 1
+
+    if cleanup_enabled:
+        missing_commands = [
+            command for command in ("sunshine-session-do", "sunshine-session-undo")
+            if shutil.which(command) is None
+        ]
+        if missing_commands:
+            log(
+                "Session cleanup command(s) not found in PATH: "
+                + ", ".join(missing_commands)
+                + ". Re-run common/init.sh or set SUNSHINE_SESSION_CLEANUP=0."
+            )
+            return 1
 
     # Collect apps from enabled importers
     apps = []
@@ -240,8 +249,14 @@ def main(argv: list[str]) -> int:
     saved = 0
     try:
         for app in apps:
+            configure_session_cleanup(
+                app,
+                enabled=cleanup_enabled,
+                force=cleanup_force,
+                timeout=cleanup_timeout,
+            )
             if flatpak_id:
-                configure_flatpak_launch(app)
+                configure_flatpak_commands(app)
             action = api.upsert_app(app)
             saved += 1
             log(f"{action}: {app['name']}")

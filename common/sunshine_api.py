@@ -12,6 +12,10 @@ class SunshineAPIError(RuntimeError):
     pass
 
 
+class SunshineAPIUnavailableError(SunshineAPIError):
+    """The local Sunshine HTTPS API could not be reached."""
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -57,7 +61,9 @@ class SunshineAPI:
                 return {}
             raise SunshineAPIError(f"Sunshine API disconnected at {self.url}.") from exc
         except (urllib.error.URLError, OSError) as exc:
-            raise SunshineAPIError(f"Cannot reach Sunshine API at {self.url}; check that Sunshine is running.") from exc
+            raise SunshineAPIUnavailableError(
+                f"Cannot reach Sunshine API at {self.url}; check that Sunshine is running."
+            ) from exc
         except (ValueError, UnicodeError):
             raise SunshineAPIError("Sunshine API returned invalid JSON.") from None
         if not isinstance(result, dict) or result.get("status") is False:

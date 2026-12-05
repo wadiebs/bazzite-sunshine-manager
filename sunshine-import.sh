@@ -93,16 +93,6 @@ if [[ -n "${SUNSHINE_CONF_DIR:-}" ]]; then
 fi
 echo "[sunshine-import] Running: $PYTHON \"$PY_SCRIPT\"" >&2
 
-# Permanently authorize Sunshine's XDG Desktop Portal remote-control session on
-# KDE Plasma. This is idempotent and also applies to native Sunshine installs.
-if command -v flatpak >/dev/null 2>&1; then
-  if ! flatpak permission-set kde-authorized remote-desktop dev.lizardbyte.app.Sunshine yes; then
-    echo "[sunshine-import] WARNING: Could not set KDE remote-control permission; KDE may ask for authorization again." >&2
-  fi
-else
-  echo "[sunshine-import] WARNING: flatpak is unavailable; skipping KDE remote-control permission setup." >&2
-fi
-
 set +e
 "$PYTHON" "$PY_SCRIPT" "${ARGS_TO_PY[@]}"
 RET=$?

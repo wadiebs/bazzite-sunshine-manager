@@ -156,6 +156,17 @@ def recover_sunshine_api(api: SunshineAPI) -> bool:
     return False
 
 
+def wait_for_api(api: SunshineAPI, timeout: int) -> bool:
+    """Poll the Sunshine API once per second until it responds or timeout seconds pass."""
+    for _ in range(timeout):
+        try:
+            api.list_apps()
+            return True
+        except SunshineAPIError:
+            time.sleep(1)
+    return False
+
+
 def detect_sunshine_config_dir(home: str, flatpak_id: Optional[str]) -> str:
     """Pick the config dir of the Sunshine instance in use (override > running instance > newest apps.json)."""
     override = os.getenv("SUNSHINE_CONF_DIR")
@@ -314,6 +325,10 @@ def main(argv: list[str]) -> int:
             return 1
         log("Sunshine restart requested through the API.")
 
+    if wait_for_api(api, timeout=10):
+        log("API up and running.")
+    else:
+        log("Time consumed without API up.")
     return 0
 
 

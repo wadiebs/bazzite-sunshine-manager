@@ -82,6 +82,33 @@ def _native_running() -> bool:
     return res is not None and res.returncode == 0
 
 
+def _installed_flatpak_id() -> Optional[str]:
+    for fid in FLATPAK_IDS:
+        res = _run_ok(["flatpak", "info", fid])
+        if res is not None and res.returncode == 0:
+            return fid
+    return None
+
+
+def _restart_flatpak_sunshine(flatpak_id: str) -> bool:
+    # The API restart makes Sunshine exit and nothing relaunches the Flatpak,
+    # so kill any remnant and start it again detached from this script.
+    _run_ok(["flatpak", "kill", flatpak_id])
+    try:
+        subprocess.Popen(
+            ["flatpak", "run", flatpak_id],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        log(f"Warning: could not start Flatpak Sunshine: {exc}")
+        return False
+    log(f"Started Flatpak Sunshine: {flatpak_id}")
+    return True
+
+
 def recover_sunshine_api(api: SunshineAPI) -> bool:
     """Apply Bazzite's KDE portal permission, restart Sunshine, and wait for its API."""
     # Newer Bazzite/KDE updates require this persistent Remote Desktop portal
@@ -107,10 +134,15 @@ def recover_sunshine_api(api: SunshineAPI) -> bool:
             break
 
     if not restarted:
-        log("Warning: no restartable Sunshine user service was found.")
+        flatpak_id = _installed_flatpak_id()
+        if flatpak_id:
+            restarted = _restart_flatpak_sunshine(flatpak_id)
+
+    if not restarted:
+        log("Warning: no restartable Sunshine user service or Flatpak was found.")
         return False
 
-    for _ in range(10):
+    for _ in range(30):
         time.sleep(1)
         try:
             api.list_apps()

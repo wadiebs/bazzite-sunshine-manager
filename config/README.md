@@ -14,6 +14,7 @@
 - SGDB_ENABLE=1
 - SGDB_API_KEY=YOUR_KEY
 - SGDB_TIMEOUT=12
+- STEAM_HEADER_FALLBACK=1 (use the Steam store banner, blurred onto a portrait canvas, when no other cover is found)
 - USE_DEFAULT_BLACKLIST=1
 - BLACKLIST_IDS=""
 - BLACKLIST_NAME_REGEX=""

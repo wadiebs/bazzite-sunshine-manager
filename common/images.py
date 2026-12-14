@@ -1,7 +1,8 @@
 import os, re, urllib.request, urllib.parse, tempfile, shutil, subprocess
 import json
 from io import BytesIO
-from PIL import Image  # pillow is required
+from math import ceil
+from PIL import Image, ImageFilter  # pillow is required
 from .utils import have_cmd
 
 def download_temp(url_or_path: str, suffix: str = "") -> str:
@@ -324,6 +325,48 @@ def steam_sgdb_public_to_png(appid: int, images_dir: str, enable: bool, timeout:
             continue
     return ""
 
+
+def banner_to_600x900_png(src_path: str, dst_png: str) -> bool:
+    """Place a landscape banner centered on a blurred, cover-filled 600x900 canvas."""
+    try:
+        with Image.open(src_path) as src:
+            banner = src.convert("RGB")
+        scale = max(600 / banner.width, 900 / banner.height)
+        bg = banner.resize((ceil(banner.width * scale), ceil(banner.height * scale)), Image.BICUBIC)
+        left, top = (bg.width - 600) // 2, (bg.height - 900) // 2
+        canvas = bg.crop((left, top, left + 600, top + 900)).filter(ImageFilter.GaussianBlur(radius=24))
+        fg_height = round(600 * banner.height / banner.width)
+        canvas.paste(banner.resize((600, fg_height), Image.LANCZOS), (0, (900 - fg_height) // 2))
+        canvas.save(dst_png, format="PNG")
+        return True
+    except Exception:
+        return False
+
+def steam_header_fallback_to_png(appid: int, images_dir: str, timeout: int = 12) -> str:
+    """Last resort: build a portrait cover from the Steam store header banner."""
+    out = os.path.join(images_dir, f"{appid}.png")
+    try:
+        url = f"https://store.steampowered.com/api/appdetails?appids={appid}&filter=basic"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            info = json.load(resp).get(str(appid), {})
+        header_url = (info.get("data") or {}).get("header_image") if info.get("success") else None
+        if not isinstance(header_url, str) or not header_url.startswith("https://"):
+            return ""
+        data = _download_image_bytes(header_url, timeout=timeout)
+        if not data:
+            return ""
+        os.makedirs(images_dir, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=images_dir) as staging_dir:
+            src = os.path.join(staging_dir, "header.jpg")
+            png = os.path.join(staging_dir, "cover.png")
+            save_bytes_to(src, data)
+            if banner_to_600x900_png(src, png):
+                os.replace(png, out)
+                return out
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return ""
 
 def sgdb_search_by_name(game_name: str, images_dir: str, filename: str, api_key: str, enable: bool, timeout: int = 12) -> str:
     """Search SteamGridDB by game name for non-Steam games."""

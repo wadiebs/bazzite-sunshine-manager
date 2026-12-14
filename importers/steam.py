@@ -1,7 +1,7 @@
 import os, re, glob, json, pathlib
 from typing import List, Dict, Any
 from common.utils import log, yn, read_json
-from common.images import steam_local_to_png, steam_cdn_to_png, steam_sgdb_to_png, steam_sgdb_public_to_png
+from common.images import steam_local_to_png, steam_cdn_to_png, steam_sgdb_to_png, steam_sgdb_public_to_png, steam_header_fallback_to_png
 from common.image_downloader import ImageDownloader
 
 def import_steam(home: str, conf_dir: str, images_dir: str, settings: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -115,6 +115,7 @@ def import_steam(home: str, conf_dir: str, images_dir: str, settings: Dict[str, 
     timeout = int(settings.get("SGDB_TIMEOUT", 6))  # Reduced default timeout
     api_key = str(settings.get("SGDB_API_KEY", ""))
     sgdb_enable = bool(int(settings.get("SGDB_ENABLE", 1)))
+    header_fallback = bool(int(settings.get("STEAM_HEADER_FALLBACK", 1)))
     
     downloader = ImageDownloader(max_workers=10)
     download_tasks = {}
@@ -128,7 +129,8 @@ def import_steam(home: str, conf_dir: str, images_dir: str, settings: Dict[str, 
                         steam_cdn_to_png(aid, images_dir, timeout=timeout) or
                         steam_sgdb_to_png(aid, images_dir, api_key=api_key,
                                         enable=sgdb_enable, timeout=timeout) or
-                        steam_sgdb_public_to_png(aid, images_dir, enable=sgdb_enable, timeout=timeout))
+                        steam_sgdb_public_to_png(aid, images_dir, enable=sgdb_enable, timeout=timeout) or
+                        (steam_header_fallback_to_png(aid, images_dir, timeout=timeout) if header_fallback else ""))
             return download
         download_tasks[str(appid)] = make_download_func(appid)
     
